@@ -5,13 +5,14 @@ pipeline {
   environment {
     REGISTRY = 'docker.io'
     IMAGE_PREFIX = "hadiatufail1517/noteflow"
-    IMAGE_TAG = "${env.BUILD_NUMBER}-${env.GIT_COMMIT?.take(7) ?: 'local'}"
+    IMAGE_TAG = "${env.BUILD_NUMBER}-local"
     KUBE_NAMESPACE = 'noteflow'
   }
   stages {
     stage('Checkout') {
       steps {
         checkout scm
+        script { env.IMAGE_TAG = "${env.BUILD_NUMBER}-${env.GIT_COMMIT.take(7)}" }
         echo "Repository: ${scm.userRemoteConfigs[0].url}"
         echo "Branch: ${env.BRANCH_NAME ?: env.GIT_BRANCH}"
         echo "Checkout: ${env.GIT_COMMIT}"
