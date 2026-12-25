@@ -1,6 +1,6 @@
 # CSC336 DevOps Lab Project: NoteFlow Deployment and Monitoring
 
-> **Submission status:** This is a fill-in report template packaged with the implementation. Replace every `[record ...]` field with results and screenshots from your own Jenkins/Minikube run. Do not present estimates as measured results.
+> **Submission status:** The implementation is prepared for an AWS EC2 host running Jenkins and Minikube. The EC2 deployment and measured results are pending AWS access. Replace every `[record ...]` field with evidence from the live run; do not present estimates as measured results.
 
 ## 1. Application and architecture
 
@@ -17,16 +17,16 @@ The Kubernetes resources live in `k8s/app.yaml`: separate Deployments and Servic
 
 ## 2. Infrastructure and tools
 
-The target lab environment is Jenkins on Linux with Docker, Minikube, kubectl, metrics-server, and the Jenkins Git, Pipeline, Docker Pipeline, and JUnit plugins. The declarative pipeline is `Jenkinsfile`. Configure a GitHub webhook to `https://<jenkins-host>/github-webhook/`, enable the GitHub hook trigger, and configure credentials IDs `dockerhub`, `noteflow-auth-secret`, and `gemini-api-key`. Set the job's GitHub source URL and `DOCKERHUB_USERNAME` parameter/environment value. A public Jenkins endpoint and credentials are required for an actual webhook and DockerHub push.
+The target lab environment is an Ubuntu EC2 instance in AWS running Jenkins, Docker, Minikube, kubectl, and metrics-server. Use an instance with at least 2 vCPUs and 8 GiB RAM so Jenkins builds, functional tests, and Minikube can share resources. Restrict SSH ingress to the administrator's address. Jenkins needs a reachable HTTPS endpoint for GitHub webhooks; do not expose its HTTP port with administrator credentials over the public internet. Configure GitHub webhook delivery to `https://<jenkins-host>/github-webhook/`, enable the GitHub hook trigger, and add Jenkins credentials IDs `dockerhub`, `noteflow-auth-secret`, and `gemini-api-key`. The EC2 host also needs the DockerHub username `hadiatufail1517` in the image references. Record the selected AWS region, instance type, public endpoint method, and actual costs in the final report.
 
 ## 3. CI/CD stages
 
 1. **Checkout** prints repository, branch, and commit status.
-2. **Build services** builds API and web images and fetches the PostgreSQL base image.
+2. **Build services** builds API, notifications, and web images.
 3. **Unit and API tests** starts PostgreSQL/API, executes pytest health and metrics checks, and publishes JUnit XML. A failing command stops later stages.
-4. **Build and publish images** builds versioned API/web images and pushes them to DockerHub with Jenkins credentials.
-5. **Deploy to Minikube** creates the namespace and secret, applies manifests, updates image tags, and waits for rollouts.
-6. **Functional tests** runs Selenium headless Chrome against the web app and publishes JUnit plus failure screenshots.
+4. **Functional tests** runs Selenium headless Chrome against the Compose app and publishes JUnit plus failure screenshots. A failure blocks publication and deployment.
+5. **Publish images** tags and pushes the tested API, notifications, and web images to DockerHub.
+6. **Deploy to Minikube** creates the namespace and secret, applies manifests, updates image tags, and waits for rollouts.
 7. **Deploy monitoring** applies Prometheus/Grafana resources and waits for their rollouts.
 8. **Smoke test** checks the API health endpoint from inside the cluster.
 
@@ -34,11 +34,11 @@ Dockerfiles are `backend/Dockerfile` and `frontend/Dockerfile`. The first builds
 
 ## 4. Reproduction steps
 
-1. Install Docker Desktop, kubectl, Minikube, and Python 3.12. Start a cluster with at least 2 CPUs and 4 GiB RAM; enable metrics-server (`minikube addons enable metrics-server`).
-2. Create DockerHub and Jenkins credentials. Replace the default sample image prefix in `k8s/app.yaml` or pass your own prefix to `scripts/demo_minikube.ps1`.
-3. From a Jenkins build agent that can reach the Minikube API, run the pipeline. Configure kubeconfig securely as a Jenkins credential and bind it before `kubectl` stages if Jenkins is remote from the Minikube host.
-4. For a local run, build/push images, then run `./scripts/demo_minikube.ps1 -ImagePrefix docker.io/<your-user>/noteflow` in PowerShell.
-5. Visit `http://localhost:30080`, Prometheus `http://localhost:30090`, and Grafana `http://localhost:30300` (initial demo login `admin` / `change-this-password`; change it after first login).
+1. Launch an Ubuntu EC2 instance in the chosen AWS region with at least 2 vCPUs and 8 GiB RAM. Record its instance ID and type. Keep SSH limited to your administrator IP; set up Jenkins with HTTPS before configuring the public GitHub webhook.
+2. Install Java 21, Jenkins, Docker, kubectl, and Minikube on that instance. Start Minikube with the Docker driver and enable metrics-server (`minikube addons enable metrics-server`). Jenkins and Minikube should run on the same host for this lab pipeline.
+3. Install Jenkins Git, Pipeline, Docker Pipeline, GitHub, and JUnit plugins. Configure credentials IDs `dockerhub`, `noteflow-auth-secret`, and `gemini-api-key`. Create a Pipeline job pointing at this repository's `Jenkinsfile` and add a GitHub push webhook to the HTTPS Jenkins endpoint.
+4. Run the pipeline. It builds and tests the services, publishes DockerHub images, deploys NoteFlow to Minikube, and deploys monitoring.
+5. From the EC2 host, open the NodePorts via SSH port forwarding or a narrowly scoped security group rule: web `30080`, Prometheus `30090`, Grafana `30300`. Do not open the database port publicly. Grafana starts with the lab password `change-this-password`; change it on first login.
 
 ## 5. Functional and operational verification
 
@@ -92,7 +92,7 @@ After saving screenshots and result data, run `./scripts/cleanup.ps1` and type `
 
 ## 10. Submission references
 
-- GitHub repository: [add created repository URL]
+- GitHub repository: https://github.com/hadiatufail1517/noteflow-devops-lab
 - DockerHub API image: `docker.io/<your-user>/noteflow-api:<build-tag>`
 - DockerHub web image: `docker.io/<your-user>/noteflow-web:<build-tag>`
 - Screenshots and measured outputs: [attach from your run]
